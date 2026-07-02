@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kanban Board</title>
+<style>
+  :root {
+    --bg: #0f1220;
+    --panel: #1a1f36;
+    --panel-2: #232a47;
+    --text: #e8ebf5;
+    --muted: #8b93b5;
+    --accent: #6c8cff;
+    --border: #2c3457;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  header {
+    padding: 20px 28px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  header h1 { font-size: 1.35rem; margin: 0; font-weight: 600; }
+  header .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); }
+  header .logout {
+    margin-left: auto;
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 0.85rem;
+    border: 1px solid var(--border);
+    padding: 6px 12px;
+    border-radius: 8px;
+  }
+  header .logout:hover { color: var(--text); border-color: var(--accent); }
+  .board {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
+    padding: 24px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  @media (max-width: 800px) { .board { grid-template-columns: 1fr; } }
+  .column {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    min-height: 200px;
+  }
+  .column-head {
+    padding: 14px 16px;
+    font-weight: 600;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+  }
+  .count {
+    background: var(--panel-2);
+    color: var(--muted);
+    font-size: 0.75rem;
+    padding: 2px 9px;
+    border-radius: 20px;
+  }
+  .cards {
+    padding: 12px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 60px;
+  }
+  .card {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 12px 12px 12px 14px;
+    cursor: grab;
+    position: relative;
+    word-break: break-word;
+    transition: border-color .15s, transform .05s;
+  }
+  .card:hover { border-color: var(--accent); }
+  .card.dragging { opacity: .4; }
+  .card .del {
+    position: absolute;
+    top: 6px; right: 8px;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 1rem;
+    line-height: 1;
+    opacity: 0;
+    transition: opacity .15s;
+    background: none; border: none;
+  }
+  .card:hover .del { opacity: 1; }
+  .card .del:hover { color: #ff6b6b; }
+  .cards.drop-hover { background: rgba(108,140,255,.08); border-radius: 8px; }
+  .add {
+    padding: 12px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    gap: 8px;
+  }
+  .add input {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 9px 11px;
+    font-size: 0.9rem;
+    outline: none;
+  }
+  .add input:focus { border-color: var(--accent); }
+  .add button {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 0 14px;
+    cursor: pointer;
+    font-size: 1.1rem;
+    font-weight: 600;
+  }
+  .add button:hover { filter: brightness(1.1); }
+</style>
+</head>
+<body>
+<header>
+  <span class="dot"></span>
+  <h1>Kanban Board</h1>
+  <a href="/logout" class="logout">Sign out</a>
+</header>
+<div class="board" id="board">
+  {% for col in columns %}
+  <div class="column" data-column="{{ col }}">
+    <div class="column-head">
+      <span>{{ labels[col] }}</span>
+      <span class="count" data-count="{{ col }}">0</span>
+    </div>
+    <div class="cards" data-cards="{{ col }}"></div>
+    <div class="add">
+      <input type="text" placeholder="Add a card…" data-input="{{ col }}">
+      <button data-add="{{ col }}">+</button>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<script>
+const api = {
+  list:   () => guard(fetch('/api/cards')).then(r => r.json()),
+  create: (title, column) => guard(fetch('/api/cards', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({title, column})})).then(r => r.json()),
+  del:    (id) => guard(fetch('/api/cards/' + id, {method:'DELETE'})),
+  reorder:(payload) => guard(fetch('/api/reorder', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)})),
+};
+
+// If the session expired, the API returns 401 — send the user to the login page.
+async function guard(promise) {
+  const r = await promise;
+  if (r.status === 401) { window.location = '/login'; throw new Error('unauthenticated'); }
+  return r;
+}
+
+function cardEl(card) {
+  const el = document.createElement('div');
+  el.className = 'card';
+  el.draggable = true;
+  el.dataset.id = card.id;
+  const text = document.createElement('span');
+  text.textContent = card.title;
+  el.appendChild(text);
+  const del = document.createElement('button');
+  del.className = 'del';
+  del.textContent = '×';
+  del.title = 'Delete';
+  del.onclick = async (e) => { e.stopPropagation(); await api.del(card.id); el.remove(); updateCounts(); };
+  el.appendChild(del);
+  attachDrag(el);
+  return el;
+}
+
+function updateCounts() {
+  document.querySelectorAll('[data-cards]').forEach(list => {
+    const col = list.dataset.cards;
+    document.querySelector('[data-count="'+col+'"]').textContent = list.children.length;
+  });
+}
+
+let dragged = null;
+function attachDrag(el) {
+  el.addEventListener('dragstart', () => { dragged = el; el.classList.add('dragging'); });
+  el.addEventListener('dragend', () => { el.classList.remove('dragging'); dragged = null; persist(); });
+}
+
+function getAfter(container, y) {
+  const els = [...container.querySelectorAll('.card:not(.dragging)')];
+  return els.reduce((closest, child) => {
+    const box = child.getBoundingClientRect();
+    const offset = y - box.top - box.height / 2;
+    if (offset < 0 && offset > closest.offset) return {offset, element: child};
+    return closest;
+  }, {offset: -Infinity}).element;
+}
+
+document.querySelectorAll('[data-cards]').forEach(list => {
+  list.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    list.classList.add('drop-hover');
+    if (!dragged) return;
+    const after = getAfter(list, e.clientY);
+    if (after == null) list.appendChild(dragged);
+    else list.insertBefore(dragged, after);
+  });
+  list.addEventListener('dragleave', () => list.classList.remove('drop-hover'));
+  list.addEventListener('drop', (e) => { e.preventDefault(); list.classList.remove('drop-hover'); });
+});
+
+function persist() {
+  const payload = {};
+  document.querySelectorAll('[data-cards]').forEach(list => {
+    payload[list.dataset.cards] = [...list.querySelectorAll('.card')].map(c => c.dataset.id);
+  });
+  api.reorder(payload);
+  updateCounts();
+}
+
+async function addCard(col) {
+  const input = document.querySelector('[data-input="'+col+'"]');
+  const title = input.value.trim();
+  if (!title) return;
+  const card = await api.create(title, col);
+  document.querySelector('[data-cards="'+col+'"]').appendChild(cardEl(card));
+  input.value = '';
+  updateCounts();
+}
+
+document.querySelectorAll('[data-add]').forEach(btn => {
+  btn.onclick = () => addCard(btn.dataset.add);
+});
+document.querySelectorAll('[data-input]').forEach(inp => {
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') addCard(inp.dataset.input); });
+});
+
+async function load() {
+  const board = await api.list();
+  for (const col in board) {
+    const list = document.querySelector('[data-cards="'+col+'"]');
+    if (!list) continue;
+    board[col].forEach(card => list.appendChild(cardEl(card)));
+  }
+  updateCounts();
+}
+load();
+</script>
+</body>
+</html>

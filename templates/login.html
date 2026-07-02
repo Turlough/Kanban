@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · Kanban Board</title>
+<style>
+  :root {
+    --bg: #0f1220;
+    --panel: #1a1f36;
+    --panel-2: #232a47;
+    --text: #e8ebf5;
+    --muted: #8b93b5;
+    --accent: #6c8cff;
+    --border: #2c3457;
+    --error: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 32px 30px;
+    width: 100%;
+    max-width: 360px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+  .brand .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); }
+  .brand h1 { font-size: 1.25rem; margin: 0; font-weight: 600; }
+  label {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin: 0 0 6px 2px;
+  }
+  input {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 9px;
+    padding: 11px 13px;
+    font-size: 0.95rem;
+    outline: none;
+    margin-bottom: 16px;
+  }
+  input:focus { border-color: var(--accent); }
+  button {
+    width: 100%;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 9px;
+    padding: 12px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 4px;
+  }
+  button:hover { filter: brightness(1.1); }
+  .error {
+    background: rgba(255,107,107,.12);
+    border: 1px solid rgba(255,107,107,.35);
+    color: var(--error);
+    padding: 9px 12px;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    margin-bottom: 18px;
+  }
+</style>
+</head>
+<body>
+  <form class="card" method="POST" action="{{ request.full_path if request.query_string else request.path }}">
+    <div class="brand">
+      <span class="dot"></span>
+      <h1>Kanban Board</h1>
+    </div>
+    {% if error %}<div class="error">{{ error }}</div>{% endif %}
+    <label for="username">Username</label>
+    <input id="username" name="username" type="text"
+           autocomplete="username" autocapitalize="none" autocorrect="off"
+           spellcheck="false" autofocus required>
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password"
+           autocomplete="current-password" required>
+    <button type="submit">Sign in</button>
+  </form>
+</body>
+</html>

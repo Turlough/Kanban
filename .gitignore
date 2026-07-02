@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# App runtime data / secrets
+*.db
+.secret_key
+.env
+data/
+
+# OS / editor
+.DS_Store
+*.swp
